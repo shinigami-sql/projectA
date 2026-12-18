@@ -1,44 +1,39 @@
-# name of the workflow, shows up in GitHub Actions tab
+# name of the workflow, shows up in the GitHub Actions tab
 name: ProjectA Daily Data Generator
 
 # when to trigger the workflow
 on:
   schedule:
-    # cron format: minute hour day month weekday
-    # '0 6 * * *' means every day at 6AM UTC (1AM EST)
-    - cron: '0 6 * * *'
-    # '0 12 * * *' means every day at 12PM UTC (7AM EST)
-    - cron: '0 12 * * *'
-    # '0 18 * * *' means every day at 6PM UTC (1PM EST)
-    - cron: '0 18 * * *'
-    # '40 23 * * *' means every day at 11:40PM UTC (6:40PM EST)
-    - cron: '40 23 * * *'
+    # cron format: minute - hour - day of month - month - day of week, always in UTC
+    # runs 4 times a day, and the ProjectA dbt Scheduler runs 1 hour after each one
+    - cron: '0 6 * * *' # every day at 6AM UTC (1AM EST)
+    - cron: '0 12 * * *' # every day at 12PM UTC (7AM EST)
+    - cron: '0 18 * * *' # every day at 6PM UTC (1PM EST)
+    - cron: '40 23 * * *' # every day at 11:40PM UTC (6:40PM EST)
+
   # workflow_dispatch adds a manual trigger button in the GitHub Actions tab
   # useful for testing without waiting for the cron schedule to fire
-  workflow_dispatch: 
+  workflow_dispatch:
 
 # defines the jobs to run
 jobs:
   data_generator: # job name, just an identifier
-    # runs on a fresh Ubuntu virtual machine hosted by GitHub
-    runs-on: ubuntu-24.04 # spins up a fresh Ubuntu virtual machine hosted by GitHub. Pinned to 24.04 because ubuntu-latest moves to Ubuntu 26 on Oct 19, 2026 and could break the dbt install
-    # injects DATABASE_URL secret as environment variabl
+    runs-on: ubuntu-24.04 # spins up a fresh Ubuntu virtual machine hosted by GitHub. Pinned to 24.04 because ubuntu-latest moves to Ubuntu 26 on Oct 19, 2026 and could break the Python package installs
+
+    # injects the DATABASE_URL secret as an environment variable, used by db_connector.py to insert the rows into Supabase
     env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}    
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
     steps:
-      # checks out your repo code onto the virtual machine
-      - uses: actions/checkout@v4
-      
-      # installs Python 3.10 on the virtual machine
-      - name: Set up Python
+      - uses: actions/checkout@v4 # GitHub action at version 4 that clones the entire repository onto the VM
+
+      - name: Set up Python # GitHub action at version 5 that installs Python 3.10 on the VM, to match the project's venv
         uses: actions/setup-python@v5
         with:
           python-version: '3.10'
-      
-      # installs all Python packages from requirements.txt
-      - name: Install dependencies
+
+      - name: Install dependencies # -r tells pip to read requirements.txt and install every package listed in it, without -r pip would look for a package named requirements.txt
         run: pip install -r requirements.txt
-      
-      # runs data_generator.py
-      - name: Run data generator
+
+      - name: Run data generator # inserts 1 to 25 random plot entries straight into the raw plots table on Supabase
         run: python3 data_pipeline/data_generator.py
